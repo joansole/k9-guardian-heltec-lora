@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="gl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulación Móbil — Rastrexo Híbrido Modular (K9 Guardian • Heltec S3)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg-outer: #06080c;
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --accent: #238636;
+      --accent-bright: #3fb950;
+      --text: #f0f6fc;
+      --subtext: #8b949e;
+      --warn: #d29922;
+      --warn-bright: #e3b341;
+      --danger: #da3633;
+      --danger-glow: rgba(248, 81, 73, 0.42);
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at 50% 10%, #172133 0%, var(--bg-outer) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 10px 24px;
+      gap: 12px;
+    }
+
+    /* Panel de Laboratorio / Simulador Hardware Plug & Play */
+    .lab-panel {
+      background: rgba(22, 27, 34, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      max-width: 980px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+    }
+    .lab-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lab-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hw-tag {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #1f6feb26;
+      border: 1px solid #1f6feb88;
+      color: #79c0ff;
+    }
+    .lab-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .sim-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #21262d;
+      color: var(--text);
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .sim-pill:hover { border-color: var(--blue); }
+    .sim-pill.active { background: #1f6feb33; color: var(--blue); border-color: var(--blue); }
+    .sim-pill.mod-on { background: #23863633; color: var(--accent-bright); border-color: var(--accent); }
+    .sim-pill.mod-off { background: #21262d; color: var(--subtext); border-color: #30363d; opacity: 0.78; }
+    .sim-pill.indoor-on { background: #9e6a0333; color: var(--warn-bright); border-color: var(--warn); }
+    .sim-link {
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: #23863633;
+      color: var(--accent-bright);
+      border: 1px solid var(--accent);
+    }
+
+    /* Marco Smartphone */
+    .phone-frame {
+      width: 396px;
+      max-width: 100%;
+      background: #05070a;
+      border-radius: 44px;
+      padding: 11px;
+      border: 4px solid #2a313c;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.78), inset 0 0 0 2px #12161c;
+    }
+
+    .phone-screen {
+      background: var(--bg);
+      border-radius: 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 815px;
+      position: relative;
+    }
+
+    .status-bar {
+      padding: 9px 22px 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: #e6edf3;
+      background: #161b22;
+    }
+    .notch { width: 104px; height: 20px; background: #05070a; border-radius: 14px; margin: 0 auto; }
+    .status-icons { display: flex; gap: 6px; align-items: center; font-size: 0.7rem; }
+
+    header {
+      background: #161b22;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .app-brand h1 { font-size: 1rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .app-brand span { font-size: 0.66rem; color: var(--subtext); }
+
+    .badge {
+      font-size: 0.66rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-sleep { background: #1f6feb26; color: var(--blue); border: 1px solid #1f6feb; }
+    .badge-lost {
+      background: #da363333;
+      color: #ff7b72;
+      border: 1px solid var(--danger);
+      box-shadow: 0 0 12px var(--danger-glow);
+      animation: pulse 1s infinite alternate;
+    }
+    @keyframes pulse { from { opacity: 0.68; } to { opacity: 1; } }
+
+    /* Tira de Módulos Detectados por Hardware (Auto-Discovery) */
+    .mod-strip {
+      background: #11161d;
+      border-bottom: 1px solid #21262d;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      font-size: 0.64rem;
+    }
+    .mod-chip {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 700;
+      border: 1px solid #30363d;
+      background: #161b22;
+      color: var(--subtext);
+    }
+    .mod-chip.detected {
+      background: #23863626;
+      border-color: #2ea04388;
+      color: #3fb950;
+    }
+
+    .app-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .app-body::-webkit-scrollbar { width: 4px; }
+    .app-body::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 11px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 7px;
+    }
+    .card-title {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      color: var(--subtext);
+    }
+
+    /* Mapa / Brúxula / Wi-Fi BSSID */
+    .map-wrapper {
+      height: 205px;
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--border);
+    }
+    #map { height: 100%; width: 100%; background: #121921; }
+
+    .map-hud {
+      position: absolute;
+      top: 7px;
+      left: 7px;
+      right: 7px;
+      z-index: 450;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .hud-chip {
+      background: rgba(13, 17, 23, 0.9);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hud-wifi {
+      border-color: var(--warn);
+      color: var(--warn-bright);
+    }
+
+    /* Banner Respaldo Wi-Fi BSSID Interior */
+    .bssid-banner {
+      display: none;
+      margin-top: 6px;
+      background: #9e6a0324;
+      border: 1px solid #d2992288;
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 0.68rem;
+      color: #f0f6fc;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .bssid-banner.active { display: flex; }
+
+    /* Brúxula Offline */
+    .compass-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, #1b2432 0%, #0d1117 100%);
+      z-index: 500;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+    }
+    .radar-ring {
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      border: 2px dashed #30363d;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .radar-ring::before {
+      content: "N";
+      position: absolute;
+      top: 3px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: var(--danger);
+    }
+    .compass-needle {
+      width: 0;
+      height: 0;
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-bottom: 44px solid #ff7b72;
+      transform-origin: 50% 80%;
+      transition: transform 0.35s ease-out;
+    }
+
+    /* Tira Distancia + Altitud + Batería */
+    .tracker-strip {
+      display: grid;
+      grid-template-columns: 1.15fr 0.9fr 0.95fr;
+      gap: 7px;
+    }
+    .dist-box {
+      background: linear-gradient(135deg, #1b2738, #141a24);
+      border: 1px solid #2d4263;
+      border-radius: 10px;
+      padding: 7px 9px;
+    }
+    .dist-label { font-size: 0.62rem; color: var(--subtext); text-transform: uppercase; }
+    .dist-val { font-size: 1.2rem; font-weight: 800; color: var(--blue); }
+    .mini-stat {
+      background: #0d111799;
+      border: 1px solid #21262d;
+      border-radius: 10px;
+      padding: 7px 6px;
+      text-align: center;
+    }
+    .mini-stat .lbl { font-size: 0.6rem; color: var(--subtext); text-transform: uppercase; }
+    .mini-stat .val { font-size: 0.92rem; font-weight: 700; margin-top: 2px; }
+
+    /* Pack Saúde Nivel 1 */
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .metric {
+      text-align: center;
+      padding: 7px 3px;
+      background: #0d111788;
+      border-radius: 9px;
+      border: 1px solid #21262d;
+    }
+    .metric-title { font-size: 0.58rem; color: var(--subtext); text-transform: uppercase; margin-bottom: 2px; }
+    .metric-value { font-size: 0.92rem; font-weight: 700; }
+    .metric-sub { font-size: 0.58rem; color: var(--subtext); margin-top: 1px; }
+
+    .bar-bg { width: 100%; height: 6px; background: #21262d; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; width: 55%; background: linear-gradient(90deg, #3fb950, #58a6ff, #ff7b72); transition: width 0.35s ease; }
+
+    .module-disabled-box {
+      display: none;
+      text-align: center;
+      padding: 10px 8px;
+      background: #0d111766;
+      border: 1px dashed #30363d;
+      border-radius: 9px;
+      font-size: 0.71rem;
+      color: var(--subtext);
+    }
+
+    /* Pack Adestramento Ultrasónico 25 kHz + Háptico */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .btn {
+      padding: 10px 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: #21262d;
+      color: var(--text);
+      transition: transform 0.1s, border-color 0.15s;
+    }
+    .btn small { font-size: 0.6rem; color: var(--subtext); font-weight: 500; }
+    .btn:active { transform: scale(0.97); }
+    .btn:hover { border-color: var(--blue); }
+    .btn-us { border-color: #8957e588; background: #8957e51a; }
+    .btn-us:hover { border-color: var(--purple); }
+
+    .btn-lost {
+      margin-top: 7px;
+      width: 100%;
+      padding: 11px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border-radius: 9px;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+    }
+    .btn-lost.inactive-lost { background: linear-gradient(135deg, #238636, #196127); }
+    .btn-lost.active-lost {
+      background: linear-gradient(135deg, #da3633, #9e211f);
+      box-shadow: 0 4px 14px var(--danger-glow);
+    }
+
+    /* Inspector Payload Binario 12 Bytes + Enerxía Vext */
+    .payload-box {
+      background: #090c10;
+      border: 1px solid #21262d;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-family: "Consolas", "SFMono-Regular", monospace;
+      font-size: 0.67rem;
+      color: #79c0ff;
+      letter-spacing: 0.5px;
+      word-break: break-all;
+    }
+    .meta-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.64rem;
+      color: var(--subtext);
+      margin-top: 5px;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 60px;
+      left: 16px;
+      right: 16px;
+      background: rgba(22, 27, 34, 0.96);
+      border: 1px solid var(--blue);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 11px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-align: center;
+      z-index: 900;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .bottom-nav {
+      background: #161b22;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 7px 12px 11px;
+      gap: 8px;
+    }
+    .nav-tab {
+      text-decoration: none;
+      text-align: center;
+      padding: 7px;
+      border-radius: 9px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--subtext);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .nav-tab.current {
+      background: #21262d;
+      color: var(--blue);
+      border: 1px solid #30363d;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra de Simulación do Taller (Plug & Play + Condicións de Campo) -->
+  <div class="lab-panel">
+    <div class="lab-row">
+      <div class="lab-title">
+        <span>🐾 Simulador K9 Modular</span>
+        <span class="hw-tag">Heltec Wireless Tracker (ESP32-S3 + SX1262 + UC6580)</span>
+      </div>
+      <div class="lab-controls">
+        <button id="btn-view-map" class="sim-pill active" onclick="setMapMode('map')">🗺️ Mapa</button>
+        <button id="btn-view-radar" class="sim-pill" onclick="setMapMode('radar')">🧭 Brúxula Offline</button>
+        <button id="btn-indoor" class="sim-pill" onclick="toggleIndoorFallback()">🏠 Simular Interior (Sen GNSS → Wi-Fi BSSID)</button>
+        <a class="sim-link" href="configuracion.html">⚙️ Ir a Configuración →</a>
+      </div>
+    </div>
+    <div class="lab-row" style="border-top: 1px solid #21262d; padding-top: 6px;">
+      <span style="font-size: 0.72rem; color: var(--subtext);">
+        🔌 <strong>Slots Hardware Plug & Play no Colar</strong> (conecta/desconecta en vivo para probar o Auto-Discovery):
+      </span>
+      <div class="lab-controls">
+        <span class="sim-pill mod-on" style="cursor:default;">✅ Módulo 1: Core Rastrexo (Fixo)</span>
+        <button id="btn-slot-train" class="sim-pill mod-on" onclick="toggleSlot('train')">🔌 Módulo 2: Adestramento 25kHz (Conectado)</button>
+        <button id="btn-slot-health" class="sim-pill mod-on" onclick="toggleSlot('health')">🔌 Módulo 3: Saúde Nivel 1 (Conectado)</button>
+        <button class="sim-pill" onclick="simulateBark()">🐕 Evento Ladrido/Rascado</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smartphone -->
+  <div class="phone-frame">
+    <div class="phone-screen">
+
+      <!-- Barra Sistema Móbil -->
+      <div class="status-bar">
+        <span>19:05</span>
+        <div class="notch"></div>
+        <div class="status-icons">
+          <span>AP Base</span>
+          <span>🔋 91%</span>
+        </div>
+      </div>
+
+      <!-- Cabeceira App -->
+      <header>
+        <div class="app-brand">
+          <h1>🐕 Breogán (Heltec #01)</h1>
+          <span>SX1262 @ 868.1 MHz • Duty Cycle &lt;1%</span>
+        </div>
+        <span id="mode-badge" class="badge badge-sleep">💤 DEEP SLEEP (24 µA)</span>
+      </header>
+
+      <!-- Módulos Hardware Detectados -->
+      <div class="mod-strip">
+        <span style="color:var(--subtext); font-weight:600;">BUS MODULAR:</span>
+        <span class="mod-chip detected">CORE GNSS+WiFi</span>
+        <span id="chip-train" class="mod-chip detected">DRV8833 25kHz</span>
+        <span id="chip-health" class="mod-chip detected">BMI270+BME280</span>
+      </div>
+
+      <!-- Corpo da App -->
+      <div class="app-body">
+
+        <!-- 1. Mapa Híbrido GNSS + Wi-Fi BSSID -->
+        <div class="card" style="padding: 6px;">
+          <div class="map-wrapper">
+            <div class="map-hud">
+              <div id="hud-gnss" class="hud-chip">🛰️ UC6580: 11 Sats • HDOP 0.8</div>
+              <div class="hud-chip" style="color:#58a6ff;">📶 <span id="hud-rssi">-76</span> dBm</div>
+            </div>
+
+            <div id="map"></div>
+
+            <!-- Brúxula sen cobertura móbil -->
+            <div id="compass-overlay" class="compass-overlay">
+              <div style="font-size: 0.68rem; color: var(--subtext); margin-bottom: 5px;">
+                MODO SEN DATOS MÓBILES • CÁLCULO HAVERSINE
+              </div>
+              <div class="radar-ring">
+                <div id="compass-needle" class="compass-needle"></div>
+              </div>
+              <div style="margin-top: 7px; font-size: 0.75rem;">
+                Dirección cara á mascota: <strong id="radar-dir" style="color:var(--blue);">NE (45°)</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Aviso cando entra baixo cuberta e conmuta a Wi-Fi BSSID -->
+          <div id="bssid-banner" class="bssid-banner">
+            <span>🏠 <strong>Respaldo Wi-Fi BSSID:</strong> <code id="bssid-mac" style="color:var(--warn-bright);">C4:6E:1F:8A:22:B0</code></span>
+            <span id="bssid-rssi" style="color:var(--warn-bright); font-weight:700;">-61 dBm</span>
+          </div>
+        </div>
+
+        <!-- Distancia, Altitude e Batería Real (GPIO 1 + ADC_Ctrl GPIO 2) -->
+        <div class="tracker-strip">
+          <div class="dist-box">
+            <div class="dist-label">Distancia / Rumbo</div>
+            <div class="dist-val"><span id="dist-m">128</span>m <small id="bearing-txt" style="font-size:0.72rem; color:#ff7b72;">45° NE</small></div>
+          </div>
+          <div class="mini-stat">
+            <div class="lbl">Altitude</div>
+            <div class="val" id="alt-val">462 m</div>
+          </div>
+          <div class="mini-stat">
+            <div class="lbl">LiPo Colar</div>
+            <div class="val" id="bat-val" style="color: #3fb950;">87% <small style="font-size:0.62rem; color:var(--subtext);">4.06V</small></div>
+          </div>
+        </div>
+
+        <!-- 2. MÓDULO 3: PACK SAÚDE NIVEL 1 (Non Invasivo) -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">🩺 Módulo Saúde Nivel 1 (Sen contacto dérmico)</span>
+            <span id="health-tag" style="font-size:0.63rem; color:#3fb950; font-weight:700;">● I2C + I2S Activo</span>
+          </div>
+
+          <div id="health-content">
+            <div class="grid-4">
+              <div class="metric">
+                <div class="metric-title">Actividade</div>
+                <div id="dog-state" class="metric-value" style="color: #58a6ff;">Paseo</div>
+                <div id="dog-speed" class="metric-sub">4.6 km/h</div>
+              </div>
+              <div class="metric">
+                <div class="metric-title">Respiración</div>
+                <div id="resp-rpm" class="metric-value" style="color: #3fb950;">22</div>
+                <div class="metric-sub">resp/min</div>
+              </div>
+              <div class="metric">
+                <div class="metric-title">Golpe Calor</div>
+                <div id="heat-idx" class="metric-value" style="color: #3fb950;">Baixo</div>
+                <div id="temp-hum" class="metric-sub">21.5°C • 54%</div>
+              </div>
+              <div class="metric">
+                <div class="metric-title">Acústica</div>
+                <div id="bark-count" class="metric-value" style="color: var(--warn-bright);">3</div>
+                <div id="scratch-sub" class="metric-sub">Ladridos</div>
+              </div>
+            </div>
+
+            <div style="margin-top: 8px;">
+              <div style="display: flex; justify-content: space-between; font-size: 0.64rem; color: var(--subtext);">
+                <span>Enerxía Cinemática ODBA (BMI270)</span>
+                <span id="act-val">310 / 1000</span>
+              </div>
+              <div class="bar-bg">
+                <div id="act-bar" class="bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="health-disabled" class="module-disabled-box">
+            🔌 <strong>Módulo de Saúde non detectado no bus I2C (GPIO 4/5).</strong><br>
+            Conecta o bloque BMI270 + BME280 + INMP441 para ver constantes vitais.
+          </div>
+        </div>
+
+        <!-- 3. MÓDULO 2: PACK ADESTRAMENTO (Ultrasónico Canino 25 kHz + Háptico) -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">🦮 Módulo Adestramento e Busca</span>
+            <span id="train-tag" style="font-size:0.63rem; color:var(--purple); font-weight:700;">● Ponte-H DRV8833 (8 Vpp)</span>
+          </div>
+
+          <div id="train-content" class="action-grid">
+            <button class="btn btn-us" onclick="sendTrainingCmd('us')">
+              <span>〰️ Asubío Ultrasónico</span>
+              <small>25.0 kHz • Silencioso humanos</small>
+            </button>
+            <button class="btn" onclick="sendTrainingCmd('vib')">
+              <span>📳 Vibración Háptica</span>
+              <small>Motor ERM Moeda • 400 ms</small>
+            </button>
+          </div>
+
+          <div id="train-disabled" class="module-disabled-box">
+            🔌 <strong>Módulo de Adestramento desconectado (ID_TRAIN = HIGH).</strong><br>
+            Insire o módulo DRV8833 + Transdutor 25 kHz para habilitar estímulos.
+          </div>
+
+          <button id="btn-lost-toggle" class="btn-lost inactive-lost" onclick="toggleLostMode()">
+            🚨 ACTIVAR MODO CAN PERDIDO (Rastrexo Continuo 1 Hz)
+          </button>
+        </div>
+
+        <!-- 4. TELEMETRÍA LORA 12 BYTES E XESTIÓN VEXT (Rúbrica 10/10) -->
+        <div class="card" style="padding: 8px 10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <span style="font-size:0.64rem; font-weight:700; color:var(--subtext);">TRAMA BINARIA LORA (12 BYTES EXACTOS + CRC6)</span>
+            <span id="vext-state" style="font-size:0.62rem; color:#3fb950; font-weight:700;">Vext GPIO3: CORTE OFF (&lt;30µA)</span>
+          </div>
+          <div id="hex-payload" class="payload-box">19 88 2F B0 FD D5 41 10 01 CE B5 A9</div>
+          <div class="meta-line">
+            <span>ToA SF7: <strong style="color:var(--text);">41.2 ms</strong></span>
+            <span>SNR: <strong id="snr-val" style="color:var(--text);">+9.2 dB</strong></span>
+            <span>Trama: <strong id="pkt-id" style="color:var(--text);">#0214</strong></span>
+          </div>
+        </div>
+
+      </div>
+
+      <div id="toast" class="toast">Comando enviado</div>
+
+      <nav class="bottom-nav">
+        <a href="busqueda.html" class="nav-tab current">📍 Rastrexo e Saúde</a>
+        <a href="configuracion.html" class="nav-tab">⚙️ Configuración</a>
+      </nav>
+
+    </div>
+  </div>
+
+  <script>
+    // Coordenadas Campus / Parque en Lugo (CIFP Politécnico de Lugo entorno)
+    const ownerPos = [43.0099, -7.5567];
+    let dogPos = [43.0108, -7.5556];
+    let pathCoords = [[43.0102, -7.5563], [43.0105, -7.5560], [...dogPos]];
+
+    let isLostMode = false;
+    let isIndoorWifi = false;
+    let slotTrain = true;
+    let slotHealth = true;
+    let pktCounter = 214;
+    let barkCounter = 3;
+    let angleStep = 0;
+
+    let map = null, dogMarker = null, ownerMarker = null, dogTrail = null, accuracyCircle = null;
+
+    function initLeaflet() {
+      try {
+        map = L.map('map', { zoomControl: false, attributionControl: false }).setView([43.0104, -7.5561], 17);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 20 }).addTo(map);
+
+        ownerMarker = L.circleMarker(ownerPos, {
+          radius: 7, fillColor: '#3fb950', color: '#ffffff', weight: 2, fillOpacity: 1
+        }).addTo(map).bindTooltip("Ti (Base Heltec)", { permanent: false });
+
+        dogTrail = L.polyline(pathCoords, {
+          color: '#58a6ff', weight: 3, dashArray: '6, 6', opacity: 0.85
+        }).addTo(map);
+
+        accuracyCircle = L.circle(dogPos, {
+          radius: 10, color: '#58a6ff', weight: 1, fillColor: '#58a6ff', fillOpacity: 0.16
+        }).addTo(map);
+
+        dogMarker = L.circleMarker(dogPos, {
+          radius: 9, fillColor: '#58a6ff', color: '#ffffff', weight: 2.5, fillOpacity: 1
+        }).addTo(map).bindTooltip("🐕 Breogán", { permanent: true, direction: 'top', offset: [0, -8] });
+      } catch (e) {
+        setMapMode('radar');
+      }
+    }
+    initLeaflet();
+
+    // Sincronizar con localStorage por se cambiaron módulos en Configuración
+    function loadSavedState() {
+      const savedPet = localStorage.getItem('k9_pet_name');
+      if (savedPet) {
+        document.querySelector('.app-brand h1').innerText = `🐕 ${savedPet} (Heltec #01)`;
+      }
+    }
+    loadSavedState();
+
+    function setMapMode(mode) {
+      document.getElementById('btn-view-map').classList.toggle('active', mode === 'map');
+      document.getElementById('btn-view-radar').classList.toggle('active', mode === 'radar');
+      document.getElementById('compass-overlay').style.display = (mode === 'radar') ? 'flex' : 'none';
+      if (mode === 'map' && map) setTimeout(() => map.invalidateSize(), 100);
+    }
+
+    function toggleSlot(which) {
+      if (which === 'train') {
+        slotTrain = !slotTrain;
+        const btn = document.getElementById('btn-slot-train');
+        btn.className = slotTrain ? 'sim-pill mod-on' : 'sim-pill mod-off';
+        btn.innerText = slotTrain ? '🔌 Módulo 2: Adestramento 25kHz (Conectado)' : '❌ Módulo 2: Adestramento (Desconectado)';
+        document.getElementById('chip-train').classList.toggle('detected', slotTrain);
+        document.getElementById('train-content').style.display = slotTrain ? 'grid' : 'none';
+        document.getElementById('train-disabled').style.display = slotTrain ? 'none' : 'block';
+        document.getElementById('train-tag').innerText = slotTrain ? '● Ponte-H DRV8833 (8 Vpp)' : '○ Non conectado';
+        document.getElementById('train-tag').style.color = slotTrain ? '#bc8cff' : '#8b949e';
+        showToast(slotTrain ? '🔌 Auto-Discovery: Detectado Pack Adestramento (ID_TRAIN = LOW)' : '🔌 Pack Adestramento retirado do bus modular');
+      } else {
+        slotHealth = !slotHealth;
+        const btn = document.getElementById('btn-slot-health');
+        btn.className = slotHealth ? 'sim-pill mod-on' : 'sim-pill mod-off';
+        btn.innerText = slotHealth ? '🔌 Módulo 3: Saúde Nivel 1 (Conectado)' : '❌ Módulo 3: Saúde Nivel 1 (Desconectado)';
+        document.getElementById('chip-health').classList.toggle('detected', slotHealth);
+        document.getElementById('health-content').style.display = slotHealth ? 'block' : 'none';
+        document.getElementById('health-disabled').style.display = slotHealth ? 'none' : 'block';
+        document.getElementById('health-tag').innerText = slotHealth ? '● I2C + I2S Activo' : '○ Sen ACK I2C';
+        document.getElementById('health-tag').style.color = slotHealth ? '#3fb950' : '#8b949e';
+        showToast(slotHealth ? '🔌 Auto-Discovery: ACK I2C en 0x68 (BMI270) e 0x76 (BME280)' : '🔌 Pack Saúde retirado: Bytes 8..9 pasan a enviar Altitude GNSS');
+      }
+      updateHexPayload(43.0108, -7.5556, 462);
+    }
+
+    function toggleIndoorFallback() {
+      isIndoorWifi = !isIndoorWifi;
+      const btn = document.getElementById('btn-indoor');
+      const hud = document.getElementById('hud-gnss');
+      const banner = document.getElementById('bssid-banner');
+
+      btn.classList.toggle('indoor-on', isIndoorWifi);
+      banner.classList.toggle('active', isIndoorWifi);
+
+      if (isIndoorWifi) {
+        hud.className = 'hud-chip hud-wifi';
+        hud.innerText = '🏠 SEN GNSS (Timeout) • Modo Wi-Fi BSSID';
+        if (accuracyCircle) {
+          accuracyCircle.setStyle({ color: '#e3b341', fillColor: '#e3b341' });
+          accuracyCircle.setRadius(32);
+        }
+        showToast('🏠 Perda de sinal satelital: Conmutando a escaneo MAC Wi-Fi (BSSID) en 12 Bytes');
+      } else {
+        hud.className = 'hud-chip';
+        hud.innerText = '🛰️ UC6580: 11 Sats • HDOP 0.8';
+        if (accuracyCircle) {
+          accuracyCircle.setStyle({ color: '#58a6ff', fillColor: '#58a6ff' });
+          accuracyCircle.setRadius(10);
+        }
+        showToast('🛰️ Fix GNSS recuperado (GPS + Galileo, HDOP 0.8)');
+      }
+      updateHexPayload(dogPos[0], dogPos[1], 462);
+    }
+
+    function sendTrainingCmd(type) {
+      if (!slotTrain) return;
+      if (type === 'us') {
+        showToast('〰️ SX1262 TX → Asubío Ultrasónico 25.0 kHz (8 Vpp diferencial, inaudible humanos)');
+      } else {
+        showToast('📳 SX1262 TX → Vibración Háptica (Motor moeda ERM, 400 ms)');
+      }
+    }
+
+    function simulateBark() {
+      if (!slotHealth) {
+        showToast('⚠️ Conecta primeiro o Módulo 3 (Saúde Nivel 1) para medir acústica I2S');
+        return;
+      }
+      barkCounter++;
+      document.getElementById('bark-count').innerText = barkCounter;
+      document.getElementById('scratch-sub').innerText = (barkCounter % 3 === 0) ? 'Rascado det.!' : 'Ladridos';
+      showToast(barkCounter % 3 === 0
+        ? '🩺 Sinatura IMU 4.5 Hz sen movemento GPS: Posible prurito/rascado detectado!'
+        : `🐕 Pico INMP441 detectado: Ladrido #${barkCounter}`);
+    }
+
+    function toggleLostMode() {
+      isLostMode = !isLostMode;
+      const badge = document.getElementById('mode-badge');
+      const btn = document.getElementById('btn-lost-toggle');
+      const vext = document.getElementById('vext-state');
+
+      if (isLostMode) {
+        badge.className = 'badge badge-lost';
+        badge.innerText = '🚨 BUSCA ACTIVA 1Hz';
+        btn.className = 'btn-lost active-lost';
+        btn.innerText = '🚨 DESACTIVAR MODO CAN PERDIDO (Voltar a Deep Sleep)';
+        vext.innerText = 'Vext GPIO3: ON CONTINUO (RX Activo)';
+        vext.style.color = '#ff7b72';
+        if (dogMarker) dogMarker.setStyle({ fillColor: '#ff7b72' });
+        showToast('🚨 Modo Perdido: Deep Sleep suspendido, posición cada 1s + xanela RX continua');
+      } else {
+        badge.className = 'badge badge-sleep';
+        badge.innerText = '💤 DEEP SLEEP (24 µA)';
+        btn.className = 'btn-lost inactive-lost';
+        btn.innerText = '🚨 ACTIVAR MODO CAN PERDIDO (Rastrexo Continuo 1 Hz)';
+        vext.innerText = 'Vext GPIO3: CORTE OFF (<30µA)';
+        vext.style.color = '#3fb950';
+        if (dogMarker) dogMarker.setStyle({ fillColor: '#58a6ff' });
+        showToast('💤 Modo Aforro restaurado: Vext cortado (0V a periféricos) entre envíos');
+      }
+    }
+
+    function toHexByte(n) {
+      return (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+    }
+
+    // Constrúe os 12 bytes reais da trama segundo estado GNSS/WiFi e módulos
+    function updateHexPayload(lat, lon, altM) {
+      let bytes = [];
+      if (!isIndoorWifi) {
+        const latI = Math.round(lat * 1e7);
+        const lonI = Math.round(lon * 1e7);
+        bytes.push((latI >> 24) & 0xFF, (latI >> 16) & 0xFF, (latI >> 8) & 0xFF, latI & 0xFF);
+        bytes.push((lonI >> 24) & 0xFF, (lonI >> 16) & 0xFF, (lonI >> 8) & 0xFF, lonI & 0xFF);
+      } else {
+        // 6 bytes BSSID C4:6E:1F:8A:22:B0 + RSSI + Sats=0
+        bytes.push(0xC4, 0x6E, 0x1F, 0x8A, 0x22, 0xB0, 0xC3, 0x00);
+      }
+
+      if (slotHealth) {
+        bytes.push(43, 22); // Temp 21.5*2=43, Resp 22 rpm
+      } else {
+        bytes.push((altM >> 8) & 0xFF, altM & 0xFF);
+      }
+
+      // Byte 10: Bat (27/31 ~ 87%) | bit5 WiFi | bit6 Train | bit7 Health
+      let b10 = 27 | (isIndoorWifi ? 0x20 : 0) | (slotTrain ? 0x40 : 0) | (slotHealth ? 0x80 : 0);
+      bytes.push(b10);
+
+      // Byte 11: Estado + CRC6 simulado
+      let crc = bytes.reduce((acc, v) => (acc ^ v) & 0x3F, 0x15);
+      let b11 = (isLostMode ? 2 : 1) | (crc << 2);
+      bytes.push(b11);
+
+      document.getElementById('hex-payload').innerText = bytes.map(toHexByte).join(' ');
+    }
+
+    function computeHaversine(lat1, lon1, lat2, lon2) {
+      const R = 6371e3;
+      const p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+      const dp = (lat2 - lat1) * Math.PI / 180;
+      const dl = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+      const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      const y = Math.sin(dl) * Math.cos(p2);
+      const x = Math.cos(p1)*Math.sin(p2) - Math.sin(p1)*Math.cos(p2)*Math.cos(dl);
+      const brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+      return { dist, brng };
+    }
+
+    function cardinalFromDeg(deg) {
+      const dirs = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+      return dirs[Math.round(deg / 45) % 8];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+    }
+
+    setInterval(() => {
+      angleStep += isLostMode ? 0.15 : 0.05;
+      pktCounter++;
+
+      dogPos[0] = 43.0107 + Math.sin(angleStep) * 0.00042;
+      dogPos[1] = -7.5556 + Math.cos(angleStep * 0.85) * 0.00052;
+
+      pathCoords.push([...dogPos]);
+      if (pathCoords.length > 20) pathCoords.shift();
+
+      if (map && dogMarker) {
+        dogMarker.setLatLng(dogPos);
+        accuracyCircle.setLatLng(dogPos);
+        dogTrail.setLatLngs(pathCoords);
+      }
+
+      const { dist, brng } = computeHaversine(ownerPos[0], ownerPos[1], dogPos[0], dogPos[1]);
+      const card = cardinalFromDeg(brng);
+
+      document.getElementById('dist-m').innerText = Math.round(dist);
+      document.getElementById('bearing-txt').innerText = `${Math.round(brng)}° ${card}`;
+      document.getElementById('radar-dir').innerText = `${card} (${Math.round(brng)}°)`;
+      document.getElementById('compass-needle').style.transform = `rotate(${brng}deg)`;
+
+      const speed = isLostMode ? (12.2 + Math.sin(angleStep * 2) * 3.5) : (4.1 + Math.cos(angleStep) * 2.2);
+      const act = Math.min(960, Math.max(70, Math.round(speed * 46 + Math.random() * 45)));
+      const rssi = Math.round(-71 - (dist / 20) + (Math.random() * 2 - 1));
+      const snr = (9.4 - (dist / 95)).toFixed(1);
+
+      if (slotHealth) {
+        const stEl = document.getElementById('dog-state');
+        const rpmEl = document.getElementById('resp-rpm');
+        if (speed > 7.5) {
+          stEl.innerText = 'Correndo';
+          stEl.style.color = '#ff7b72';
+          rpmEl.innerText = '38';
+        } else if (speed > 1.5) {
+          stEl.innerText = 'Paseo';
+          stEl.style.color = '#58a6ff';
+          rpmEl.innerText = '24';
+        } else {
+          stEl.innerText = 'Repouso';
+          stEl.style.color = '#3fb950';
+          rpmEl.innerText = '16';
+        }
+        document.getElementById('dog-speed').innerText = `${speed.toFixed(1)} km/h`;
+        document.getElementById('act-val').innerText = `${act} / 1000`;
+        document.getElementById('act-bar').style.width = `${Math.min(100, Math.round(act / 10))}%`;
+      }
+
+      document.getElementById('hud-rssi').innerText = rssi;
+      document.getElementById('snr-val').innerText = `+${snr} dB`;
+      document.getElementById('pkt-id').innerText = `#${String(pktCounter).padStart(4, '0')}`;
+      updateHexPayload(dogPos[0], dogPos[1], 462);
+    }, 1300);
+  </script>
+</body>
+</html>

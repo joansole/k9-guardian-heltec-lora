@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-3 min-w-0">
+    <!-- Barra de filtro única y compacta -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button onclick="setFilter('all')" id="btn-all" class="px-2.5 py-1 rounded font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Todos los Pines</button>
+        <button onclick="setFilter('power')" id="btn-power" class="px-2.5 py-1 rounded font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">⚡ Energía / Vext</button>
+        <button onclick="setFilter('train')" id="btn-train" class="px-2.5 py-1 rounded font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">🦮 Slot A: Adiestramiento</button>
+        <button onclick="setFilter('health')" id="btn-health" class="px-2.5 py-1 rounded font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">🩺 Slot B: Salud Nivel 1</button>
+        <button onclick="setFilter('locked')" id="btn-locked" class="px-2.5 py-1 rounded font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]">🔒 Reservados PCB</button>
+      </div>
+      <span id="pin-detail" class="text-xs text-[var(--muted-foreground)] truncate">Pasa o pulsa sobre un pin para ver su cableado exacto</span>
+    </div>
+
+    <!-- Vista física de la placa Heltec Wireless Tracker V1.1 (J2 izquierda / PCB centro / J3 derecha) -->
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-start text-xs">
+      <!-- Header J2 (18 pines) -->
+      <div id="col-j2" class="sm:col-span-4 space-y-1"></div>
+
+      <!-- Silueta central de la PCB Heltec Wireless Tracker -->
+      <div class="sm:col-span-4 rounded-xl border-2 border-[var(--card-border)] bg-[var(--card)] p-3 flex flex-col items-center justify-between space-y-2.5 min-h-[340px]">
+        <div class="w-14 h-4 rounded-b bg-[var(--secondary)] border border-[var(--card-border)] flex items-center justify-center text-xs font-mono text-[var(--muted-foreground)]">USB-C</div>
+
+        <div class="w-full flex justify-between px-2 text-xs">
+          <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)] font-mono">RST</span>
+          <span class="font-bold text-center">HELTEC<br/>Tracker V1.1</span>
+          <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)] font-mono">USR (0)</span>
+        </div>
+
+        <div class="w-full rounded-lg border border-[var(--primary)] p-2 text-center bg-[var(--background)]">
+          <div class="font-semibold text-[var(--link)]">TFT Color ST7735 (160×80)</div>
+          <div class="text-xs text-[var(--muted-foreground)] font-mono">SPI2: GPIO 38..42 | BL: 21</div>
+        </div>
+
+        <div class="w-full grid grid-cols-2 gap-1.5 text-center">
+          <div class="rounded border border-[var(--card-border)] p-1.5 bg-[var(--background)]">
+            <div class="font-semibold">ESP32-S3FN8</div>
+            <div class="text-xs text-[var(--muted-foreground)]">8MB + Wi-Fi BSSID</div>
+          </div>
+          <div class="rounded border border-[var(--card-border)] p-1.5 bg-[var(--background)]">
+            <div class="font-semibold text-[var(--warning)]">SX1262 LoRa</div>
+            <div class="text-xs text-[var(--muted-foreground)]">868 MHz (8..14)</div>
+          </div>
+        </div>
+
+        <div class="w-full rounded-lg border border-[var(--success)] p-2 text-center bg-[var(--background)]">
+          <div class="font-semibold text-[var(--success)]">GNSS UC6580 Integrado</div>
+          <div class="text-xs text-[var(--muted-foreground)] font-mono">RX:33 TX:34 • Alim: Vext (GPIO 3)</div>
+        </div>
+
+        <div class="w-full flex justify-between items-center pt-1 border-t border-[var(--card-border)] text-xs font-mono text-[var(--muted-foreground)]">
+          <span>JST LiPo 3.7V</span>
+          <span>IPEX 868MHz</span>
+        </div>
+      </div>
+
+      <!-- Header J3 (18 pines) -->
+      <div id="col-j3" class="sm:col-span-4 space-y-1"></div>
+    </div>
+  </div>
+
+  <script>
+    const j2Pins = [
+      { num: 1,  lbl: 'GND',    cat: 'power',  role: 'Masa común (Core + Slot A + Slot B)' },
+      { num: 2,  lbl: '5V',     cat: 'power',  role: 'Entrada USB 5V (No usar en batería)' },
+      { num: 3,  lbl: 'Ve',     cat: 'power',  role: 'VCC 3.3V Conmutado -> Alimenta Slot B (BMI270+BME280+INMP441)' },
+      { num: 4,  lbl: 'Ve',     cat: 'power',  role: 'VCC 3.3V Conmutado -> Alimenta VCC lógico DRV8833 (0V en Deep Sleep)' },
+      { num: 5,  lbl: 'RX(44)', cat: 'locked', role: 'UART0 Consola serie interna (Libre / No tocar)' },
+      { num: 6,  lbl: 'TX(43)', cat: 'locked', role: 'UART0 Consola serie interna (Libre / No tocar)' },
+      { num: 7,  lbl: 'RST',    cat: 'locked', role: 'Reset hardware del ESP32-S3' },
+      { num: 8,  lbl: 'GPIO 0', cat: 'locked', role: 'Botón BOOT / USER integrado en placa' },
+      { num: 9,  lbl: 'GPIO36', cat: 'free',   role: 'GPIO libre de reserva' },
+      { num: 10, lbl: 'GPIO35', cat: 'locked', role: 'LED Blanco onboard Heltec' },
+      { num: 11, lbl: 'GPIO34', cat: 'locked', role: 'OCUPADO INTERNO: GNSS UC6580 RX' },
+      { num: 12, lbl: 'GPIO33', cat: 'locked', role: 'OCUPADO INTERNO: GNSS UC6580 TX' },
+      { num: 13, lbl: 'GPIO47', cat: 'train',  role: 'SLOT A -> DRV8833 IN1 (PWM Ultrasónico 25 kHz Fase A)' },
+      { num: 14, lbl: 'GPIO48', cat: 'train',  role: 'SLOT A -> DRV8833 IN2 (PWM Ultrasónico 25 kHz Fase B Invertida)' },
+      { num: 15, lbl: 'GPIO26', cat: 'train',  role: 'SLOT A -> DRV8833 IN3 (PWM Motor Vibración Háptica ERM)' },
+      { num: 16, lbl: 'GPIO21', cat: 'locked', role: 'OCUPADO INTERNO: Retroiluminación TFT ST7735' },
+      { num: 17, lbl: 'GPIO20', cat: 'locked', role: 'OCUPADO INTERNO: USB Nativo D+ (COM3 / Node-RED)' },
+      { num: 18, lbl: 'GPIO19', cat: 'locked', role: 'OCUPADO INTERNO: USB Nativo D- (COM3 / Node-RED)' }
+    ];
+
+    const j3Pins = [
+      { num: 1,  lbl: 'GND',    cat: 'power',  role: 'Masa común hacia puente-H DRV8833 y sensores' },
+      { num: 2,  lbl: '3V3',    cat: 'power',  role: '3.3V Permanente (NO conectar sensores aquí o gastarán en Deep Sleep)' },
+      { num: 3,  lbl: '3V3',    cat: 'power',  role: '3.3V Permanente' },
+      { num: 4,  lbl: 'GPIO17*',cat: 'train',  role: 'SLOT A -> DRV8833 Pin SLP/EEP (Sleep driver <2µA) [o GPIO 37 según rev]' },
+      { num: 5,  lbl: 'GPIO46', cat: 'health', role: 'SLOT B -> INMP441 SD (Datos Audio Digital I2S) [alt GPIO 16]' },
+      { num: 6,  lbl: 'GPIO45', cat: 'train',  role: 'SLOT A -> ID_TRAIN (Resistencia 4.7kΩ a GND para Auto-Discovery)' },
+      { num: 7,  lbl: 'GPIO42', cat: 'locked', role: 'OCUPADO INTERNO: Pantalla TFT MOSI' },
+      { num: 8,  lbl: 'GPIO41', cat: 'locked', role: 'OCUPADO INTERNO: Pantalla TFT SCLK' },
+      { num: 9,  lbl: 'GPIO40', cat: 'locked', role: 'OCUPADO INTERNO: Pantalla TFT DC' },
+      { num: 10, lbl: 'GPIO39', cat: 'locked', role: 'OCUPADO INTERNO: Pantalla TFT RST' },
+      { num: 11, lbl: 'GPIO38', cat: 'locked', role: 'OCUPADO INTERNO: Pantalla TFT CS' },
+      { num: 12, lbl: 'GPIO 7', cat: 'health', role: 'SLOT B -> INMP441 WS (Word Select Audio I2S)' },
+      { num: 13, lbl: 'GPIO 6', cat: 'health', role: 'SLOT B -> BMI270/MPU INT (Wake-on-Motion desde Deep Sleep)' },
+      { num: 14, lbl: 'GPIO 5', cat: 'health', role: 'SLOT B -> Bus I2C SCL (BMI270/MPU6050 + BME280)' },
+      { num: 15, lbl: 'GPIO 4', cat: 'health', role: 'SLOT B -> Bus I2C SDA (BMI270/MPU6050 + BME280)' },
+      { num: 16, lbl: 'GPIO 3', cat: 'power',  role: 'INTERNO Vext_Ctrl (HIGH = Enciende GPS/TFT/Ve, LOW = Corte 0V)' },
+      { num: 17, lbl: 'GPIO 2', cat: 'power',  role: 'INTERNO ADC_Ctrl (Activa divisor de batería solo al medir)' },
+      { num: 18, lbl: 'GPIO 1', cat: 'power',  role: 'INTERNO VBAT_ADC (Lectura tensión real LiPo / 18650)' }
+    ];
+
+    let activeFilter = 'all';
+
+    function badgeStyle(cat) {
+      if (cat === 'train')  return 'border-l-4 border-l-purple-500 bg-[var(--card)]';
+      if (cat === 'health') return 'border-l-4 border-l-emerald-500 bg-[var(--card)]';
+      if (cat === 'power')  return 'border-l-4 border-l-amber-500 bg-[var(--card)]';
+      if (cat === 'locked') return 'border-l-4 border-l-rose-500 bg-[var(--card)] opacity-75';
+      return 'border-l-4 border-l-slate-400 bg-[var(--card)] opacity-60';
+    }
+
+    function renderPins() {
+      const c2 = document.getElementById('col-j2');
+      const c3 = document.getElementById('col-j3');
+      c2.innerHTML = '<div class="font-bold text-xs text-[var(--muted-foreground)] pb-0.5">CABECERA IZQUIERDA (J2)</div>';
+      c3.innerHTML = '<div class="font-bold text-xs text-[var(--muted-foreground)] pb-0.5 text-right">CABECERA DERECHA (J3)</div>';
+
+      j2Pins.forEach(p => {
+        const dim = (activeFilter !== 'all' && p.cat !== activeFilter) ? 'opacity-25' : '';
+        const el = document.createElement('div');
+        el.className = `flex items-center justify-between px-2 py-0.5 rounded border border-[var(--card-border)] cursor-pointer transition ${badgeStyle(p.cat)} ${dim}`;
+        el.onmouseenter = () => document.getElementById('pin-detail').textContent = `J2-${p.num} (${p.lbl}): ${p.role}`;
+        el.onclick = el.onmouseenter;
+        el.innerHTML = `<span class="font-mono font-bold">${p.lbl}</span><span class="text-xs text-[var(--muted-foreground)] truncate max-w-[155px]">${p.role.split('->').pop()}</span>`;
+        c2.appendChild(el);
+      });
+
+      j3Pins.forEach(p => {
+        const dim = (activeFilter !== 'all' && p.cat !== activeFilter) ? 'opacity-25' : '';
+        const el = document.createElement('div');
+        el.className = `flex items-center justify-between px-2 py-0.5 rounded border border-[var(--card-border)] cursor-pointer transition ${badgeStyle(p.cat)} ${dim}`;
+        el.onmouseenter = () => document.getElementById('pin-detail').textContent = `J3-${p.num} (${p.lbl}): ${p.role}`;
+        el.onclick = el.onmouseenter;
+        el.innerHTML = `<span class="text-xs text-[var(--muted-foreground)] truncate max-w-[155px]">${p.role.split('->').pop()}</span><span class="font-mono font-bold">${p.lbl}</span>`;
+        c3.appendChild(el);
+      });
+    }
+
+    function setFilter(f) {
+      activeFilter = f;
+      ['all','power','train','health','locked'].forEach(id => {
+        const b = document.getElementById('btn-' + id);
+        if (id === f) {
+          b.className = 'px-2.5 py-1 rounded font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]';
+        } else {
+          b.className = 'px-2.5 py-1 rounded font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)]';
+        }
+      });
+      renderPins();
+    }
+
+    renderPins();
+  </script>
+</body>
+</html>

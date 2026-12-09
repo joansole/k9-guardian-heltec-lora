@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="gl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulación Móbil — Configuración Modular (K9 Guardian • Heltec S3)</title>
+  <style>
+    :root {
+      --bg-outer: #06080c;
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --accent: #238636;
+      --accent-bright: #3fb950;
+      --text: #f0f6fc;
+      --subtext: #8b949e;
+      --warn: #d29922;
+      --warn-bright: #e3b341;
+      --danger: #da3633;
+      --blue: #58a6ff;
+      --purple: #bc8cff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at 50% 10%, #192336 0%, var(--bg-outer) 75%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 10px 24px;
+      gap: 12px;
+    }
+
+    /* Panel superior do simulador */
+    .lab-panel {
+      background: rgba(22, 27, 34, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      max-width: 980px;
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+    }
+    .lab-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--accent-bright);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hw-tag {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #23863626;
+      border: 1px solid #2ea04388;
+      color: #7ee787;
+    }
+    .lab-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sim-pill {
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #21262d;
+      color: var(--text);
+    }
+    .sim-pill:hover { border-color: var(--blue); }
+    .sim-link {
+      text-decoration: none;
+      padding: 5px 11px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: #1f6feb33;
+      color: var(--blue);
+      border: 1px solid #1f6feb;
+    }
+
+    /* Smartphone */
+    .phone-frame {
+      width: 396px;
+      max-width: 100%;
+      background: #05070a;
+      border-radius: 44px;
+      padding: 11px;
+      border: 4px solid #2a313c;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.78), inset 0 0 0 2px #12161c;
+    }
+
+    .phone-screen {
+      background: var(--bg);
+      border-radius: 34px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 815px;
+      position: relative;
+    }
+
+    .status-bar {
+      padding: 9px 22px 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: #e6edf3;
+      background: #161b22;
+    }
+    .notch { width: 104px; height: 20px; background: #05070a; border-radius: 14px; margin: 0 auto; }
+    .status-icons { display: flex; gap: 6px; align-items: center; font-size: 0.7rem; }
+
+    header {
+      background: #161b22;
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .app-brand h1 { font-size: 1rem; font-weight: 700; }
+    .app-brand span { font-size: 0.66rem; color: var(--subtext); }
+    .fw-chip {
+      font-size: 0.66rem;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: #21262d;
+      border: 1px solid var(--border);
+      color: var(--blue);
+      font-weight: 700;
+    }
+
+    .app-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .app-body::-webkit-scrollbar { width: 4px; }
+    .app-body::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+
+    .section-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #21262d;
+      padding-bottom: 6px;
+    }
+    .section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.35px;
+      color: var(--blue);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .section-tag {
+      font-size: 0.63rem;
+      color: var(--subtext);
+      font-weight: 600;
+    }
+
+    /* Tarxetas de Módulos Hardware Plug & Play */
+    .slot-list { display: flex; flex-direction: column; gap: 6px; }
+    .slot-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0d111799;
+      border: 1px solid #21262d;
+      padding: 7px 9px;
+      border-radius: 9px;
+    }
+    .slot-info strong { font-size: 0.76rem; display: block; color: var(--text); }
+    .slot-info small { font-size: 0.63rem; color: var(--subtext); }
+    .slot-status {
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 1px solid #2ea04388;
+      background: #23863626;
+      color: var(--accent-bright);
+    }
+    .slot-status.off {
+      border-color: #30363d;
+      background: #21262d;
+      color: var(--subtext);
+    }
+
+    .field-row { display: flex; flex-direction: column; gap: 4px; }
+    .field-inline { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    label { font-size: 0.75rem; font-weight: 600; color: #c9d1d9; }
+    .sub-hint { font-size: 0.63rem; color: var(--subtext); }
+
+    input[type="text"], select {
+      width: 100%;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 0.79rem;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--blue); }
+    input[type="range"] { width: 100%; accent-color: var(--blue); cursor: pointer; }
+
+    .val-pill {
+      background: #0d1117;
+      border: 1px solid #21262d;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    /* Switch */
+    .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0;
+      background-color: #30363d; transition: .2s; border-radius: 22px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 16px; width: 16px;
+      left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--accent); }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* Estimador de Autonomía Enerxética en Vivo */
+    .autonomy-box {
+      background: linear-gradient(135deg, #13221a, #0f161e);
+      border: 1px solid #23863688;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .autonomy-box .big { font-size: 1.05rem; font-weight: 800; color: var(--accent-bright); }
+    .autonomy-box .small { font-size: 0.63rem; color: var(--subtext); }
+
+    .btn-save {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #238636, #2ea043);
+      color: #fff;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(35, 134, 54, 0.38);
+    }
+    .btn-secondary {
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #21262d;
+      color: var(--text);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { border-color: var(--purple); }
+
+    .toast {
+      position: absolute;
+      bottom: 60px;
+      left: 16px;
+      right: 16px;
+      background: rgba(22, 27, 34, 0.96);
+      border: 1px solid var(--accent-bright);
+      color: #e6edf3;
+      padding: 9px 12px;
+      border-radius: 11px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-align: center;
+      z-index: 900;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.55);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .bottom-nav {
+      background: #161b22;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 7px 12px 11px;
+      gap: 8px;
+    }
+    .nav-tab {
+      text-decoration: none;
+      text-align: center;
+      padding: 7px;
+      border-radius: 9px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      color: var(--subtext);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .nav-tab.current {
+      background: #21262d;
+      color: var(--blue);
+      border: 1px solid #30363d;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra Superior Simulador -->
+  <div class="lab-panel">
+    <div class="lab-title">
+      <span>⚙️ Configuración Modular do Produto</span>
+      <span class="hw-tag">Rúbrica: Payload ≤12B • Deep Sleep Vext &lt;50µA • RadioLib SX1262</span>
+    </div>
+    <div class="lab-controls">
+      <button class="sim-pill" onclick="applyProfile('eco')">🔋 Perfil Ultra-Autonomía (Rúbrica)</button>
+      <button class="sim-pill" onclick="applyProfile('train')">🦮 Perfil Sesión Adestramento</button>
+      <button class="sim-pill" onclick="applyProfile('mountain')">🏔️ Perfil Monte Longo Alcance (SF10)</button>
+      <a class="sim-link" href="busqueda.html">← Volver a Rastrexo e Saúde</a>
+    </div>
+  </div>
+
+  <!-- Smartphone -->
+  <div class="phone-frame">
+    <div class="phone-screen">
+
+      <div class="status-bar">
+        <span>19:05</span>
+        <div class="notch"></div>
+        <div class="status-icons">
+          <span>collar.local</span>
+          <span>🔋 91%</span>
+        </div>
+      </div>
+
+      <header>
+        <div class="app-brand">
+          <h1>⚙️ Axustes e Módulos</h1>
+          <span>Heltec Wireless Tracker V1.1 • RadioLib</span>
+        </div>
+        <span class="fw-chip">12B BIN</span>
+      </header>
+
+      <div class="app-body">
+
+        <!-- 1. ARQUITECTURA HARDWARE MODULAR (AUTO-DISCOVERY) -->
+        <div class="section-card">
+          <div class="section-header">
+            <span class="section-title">🔌 Módulos Hardware Conectados</span>
+            <span class="section-tag">Auto-Discovery</span>
+          </div>
+
+          <div class="slot-list">
+            <div class="slot-item">
+              <div class="slot-info">
+                <strong>Módulo 1: Core Rastrexo Híbrido</strong>
+                <small>Heltec S3 + SX1262 + GNSS UC6580 + Wi-Fi BSSID</small>
+              </div>
+              <span class="slot-status" style="cursor:default;">INTEGRADO</span>
+            </div>
+
+            <div class="slot-item">
+              <div class="slot-info">
+                <strong>Módulo 2: Pack Adestramento</strong>
+                <small>DRV8833 (8Vpp) + Piezo 25 kHz + Motor Moeda ERM</small>
+              </div>
+              <button id="slot-btn-train" class="slot-status" onclick="toggleHwModule('train')">ACTIVO (GPIO45)</button>
+            </div>
+
+            <div class="slot-item">
+              <div class="slot-info">
+                <strong>Módulo 3: Pack Saúde Nivel 1</strong>
+                <small>IMU BMI270 (0x68) + BME280 (0x76) + INMP441 I2S</small>
+              </div>
+              <button id="slot-btn-health" class="slot-status" onclick="toggleHwModule('health')">ACTIVO (I2C)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. XESTIÓN ENERXÉTICA E DEEP SLEEP (FASE 3 RÚBRICA) -->
+        <div class="section-card">
+          <div class="section-header">
+            <span class="section-title">🔋 Enerxía, Deep Sleep e GNSS</span>
+            <span class="section-tag">MOSFET Vext GPIO 3</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field-row">
+              <label>Ciclo Deep Sleep</label>
+              <select id="sleep-cycle" onchange="recalcBattery()">
+                <option value="0">Continuo (Adestramento)</option>
+                <option value="30" selected>Cada 30 seg (Estándar)</option>
+                <option value="120">Cada 2 min (Aforro)</option>
+                <option value="300">Cada 5 min (Extremo)</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label>Timeout GNSS → Wi-Fi</label>
+              <select id="gnss-timeout" onchange="recalcBattery()">
+                <option value="10">10 s → BSSID rápido</option>
+                <option value="20" selected>20 s (HDOP ≤ 2.5)</option>
+                <option value="40">40 s (Priorizar GPS)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-inline">
+            <div>
+              <label>Corte Hardware Vext (GPIO 3 = LOW)</label>
+              <div class="sub-hint">Apaga UC6580, TFT ST7735 e sensores (&lt; 30 µA)</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="vext-cut" checked onchange="recalcBattery()">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <!-- Estimador de Autonomía Calculada (Celda 18650 3000mAh) -->
+          <div class="autonomy-box">
+            <div>
+              <div class="small">AUTONOMÍA ESTIMADA (18650 • 3000 mAh)</div>
+              <div class="small" id="avg-current-lbl">Consumo medio: ~2.4 mA • Duty Cycle: 0.14%</div>
+            </div>
+            <div class="big" id="autonomy-days">~52 días</div>
+          </div>
+        </div>
+
+        <!-- 3. AXUSTES ULTRASÓNICO CANINO 25 kHz E HÁPTICO -->
+        <div class="section-card" id="cfg-train-section">
+          <div class="section-header">
+            <span class="section-title" style="color:var(--purple);">〰️ Axustes Adestramento Ultrasónico</span>
+            <span class="section-tag">Inaudible &gt; 20 kHz</span>
+          </div>
+
+          <div class="field-row">
+            <div class="field-inline">
+              <label>Frecuencia Ultrasónica Canina</label>
+              <span class="val-pill" id="freq-lbl" style="color:var(--purple);">25.0 kHz</span>
+            </div>
+            <input type="range" id="us-freq" min="22.0" max="27.5" step="0.5" value="25.0"
+                   oninput="document.getElementById('freq-lbl').innerText = parseFloat(this.value).toFixed(1) + ' kHz'">
+            <div class="sub-hint">Rango óptimo auditivo canino sen molestar persoas (22–27 kHz)</div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field-row">
+              <label>Modo Emisión Piezo</label>
+              <select id="us-pattern">
+                <option value="tone">Ton Puro 8 Vpp</option>
+                <option value="chirp" selected>Varrido FM (Chirp)</option>
+                <option value="double">Dobre Pulso Atención</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label>Intensidade Háptica</label>
+              <select id="vib-power">
+                <option value="45">Suave (PWM 45%)</option>
+                <option value="75" selected>Media (PWM 75%)</option>
+                <option value="100">Firme (PWM 100%)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <button class="btn-secondary" onclick="showToast('〰️ Test enviado: Ráfaga 25.0 kHz (350 ms) no DRV8833')">
+              〰️ Probar Ultrasón
+            </button>
+            <button class="btn-secondary" onclick="showToast('📳 Test enviado: Vibración háptica moeda ERM')">
+              📳 Probar Vibrador
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. RADIO LORA SX1262 + ALERTAS SAÚDE -->
+        <div class="section-card">
+          <div class="section-header">
+            <span class="section-title">📡 Radio SX1262 e Umbrais Saúde</span>
+            <span class="section-tag">868.1 MHz • BW 125k</span>
+          </div>
+
+          <div class="grid-2">
+            <div class="field-row">
+              <label>Mascota / ID</label>
+              <input type="text" id="pet-name" value="Breogán" />
+            </div>
+            <div class="field-row">
+              <label>Spreading Factor</label>
+              <select id="lora-sf" onchange="recalcBattery()">
+                <option value="7" selected>SF7 (ToA 41ms • 3km)</option>
+                <option value="9">SF9 (ToA 144ms • 7km)</option>
+                <option value="10">SF10 (ToA 288ms • 12km)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row" id="cfg-health-row">
+            <div class="field-inline">
+              <label>Alerta Golpe de Calor (BME280 T+HR)</label>
+              <span class="val-pill" id="heat-lbl">30 °C</span>
+            </div>
+            <input type="range" id="heat-thr" min="26" max="36" step="1" value="30"
+                   oninput="document.getElementById('heat-lbl').innerText = this.value + ' °C'">
+          </div>
+        </div>
+
+        <button class="btn-save" onclick="saveAllConfig()">
+          💾 GARDAR EN NVS E SINCRONIZAR COLAR (12B)
+        </button>
+
+      </div>
+
+      <div id="toast" class="toast">Configuración gardada</div>
+
+      <nav class="bottom-nav">
+        <a href="busqueda.html" class="nav-tab">📍 Rastrexo e Saúde</a>
+        <a href="configuracion.html" class="nav-tab current">⚙️ Configuración</a>
+      </nav>
+
+    </div>
+  </div>
+
+  <script>
+    let hwTrain = true;
+    let hwHealth = true;
+
+    function toggleHwModule(mod) {
+      if (mod === 'train') {
+        hwTrain = !hwTrain;
+        const b = document.getElementById('slot-btn-train');
+        b.className = hwTrain ? 'slot-status' : 'slot-status off';
+        b.innerText = hwTrain ? 'ACTIVO (GPIO45)' : 'NON CONECTADO';
+        document.getElementById('cfg-train-section').style.opacity = hwTrain ? '1' : '0.42';
+        showToast(hwTrain ? '🔌 Módulo Adestramento habilitado' : '🔌 Módulo Adestramento desactivado');
+      } else {
+        hwHealth = !hwHealth;
+        const b = document.getElementById('slot-btn-health');
+        b.className = hwHealth ? 'slot-status' : 'slot-status off';
+        b.innerText = hwHealth ? 'ACTIVO (I2C)' : 'NON CONECTADO';
+        document.getElementById('cfg-health-row').style.opacity = hwHealth ? '1' : '0.42';
+        showToast(hwHealth ? '🔌 Módulo Saúde Nivel 1 habilitado' : '🔌 Módulo Saúde desactivado');
+      }
+      recalcBattery();
+    }
+
+    function recalcBattery() {
+      const cycle = parseInt(document.getElementById('sleep-cycle').value, 10);
+      const sf = parseInt(document.getElementById('lora-sf').value, 10);
+      const vextCut = document.getElementById('vext-cut').checked;
+
+      const toaMs = sf === 7 ? 41.2 : (sf === 9 ? 144.4 : 288.8);
+      let avgMa = 14.5; // modo continuo RX
+
+      if (cycle > 0) {
+        const sleepMa = vextCut ? 0.028 : 26.0; // 28 uA con corte Vext vs 26 mA sen cortar GPS
+        const awakeSec = 2.2 + (toaMs / 1000);
+        const awakeMa = 58.0 + (hwHealth ? 1.8 : 0);
+        avgMa = ((awakeMa * awakeSec) + (sleepMa * Math.max(1, cycle - awakeSec))) / cycle;
+      }
+
+      const hours = 3000 / avgMa;
+      const days = hours / 24;
+      const dc = cycle > 0 ? ((toaMs / 1000) / cycle * 100).toFixed(2) : '0.85';
+
+      document.getElementById('avg-current-lbl').innerText =
+        `Consumo medio: ~${avgMa.toFixed(2)} mA • Duty Cycle: ${dc}%`;
+      document.getElementById('autonomy-days').innerText =
+        days >= 2 ? `~${Math.round(days)} días` : `~${Math.round(hours)} horas`;
+    }
+
+    function applyProfile(p) {
+      if (p === 'eco') {
+        document.getElementById('sleep-cycle').value = '120';
+        document.getElementById('vext-cut').checked = true;
+        document.getElementById('lora-sf').value = '7';
+        showToast('🔋 Perfil Ultra-Autonomía: Deep Sleep 120s + Corte Vext (<30 µA)');
+      } else if (p === 'train') {
+        document.getElementById('sleep-cycle').value = '0';
+        document.getElementById('us-freq').value = '25.0';
+        document.getElementById('freq-lbl').innerText = '25.0 kHz';
+        showToast('🦮 Perfil Adestramento: Latencia <80ms para asubío ultrasónico 25 kHz');
+      } else {
+        document.getElementById('sleep-cycle').value = '30';
+        document.getElementById('lora-sf').value = '10';
+        document.getElementById('vext-cut').checked = true;
+        showToast('🏔️ Perfil Monte: LoRa SF10 (alcance 10–12 km) + Deep Sleep 30s');
+      }
+      recalcBattery();
+    }
+
+    function saveAllConfig() {
+      const pet = document.getElementById('pet-name').value || 'Breogán';
+      localStorage.setItem('k9_pet_name', pet);
+      const freq = parseFloat(document.getElementById('us-freq').value).toFixed(1);
+      const sf = document.getElementById('lora-sf').value;
+      showToast(`✅ Gardado en NVS para "${pet}" (SX1262 SF${sf} • Ultrasón ${freq} kHz)`);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.innerText = msg;
+      t.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    recalcBattery();
+  </script>
+</body>
+</html>

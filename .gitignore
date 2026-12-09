@@ -1,0 +1,14 @@
+# Compilados y librerías descargadas de PlatformIO (¡Muy importante no subir!)
+.pio/
+.vscode/.browse.c_cpp.db*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+
+# Archivos temporales del sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.bak
+*~
